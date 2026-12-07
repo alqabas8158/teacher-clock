@@ -1,6 +1,6 @@
 // ساعة المعلم — يجعل التطبيق يعمل بلا إنترنت بعد أول فتح
 // عند تعديل التطبيق مستقبلًا غيّري رقم الإصدار هنا ليصل التحديث للأجهزة
-const CACHE = 'teacher-clock-v5';
+const CACHE = 'teacher-clock-v6';
 const APP_FILES = [
   './',
   './index.html',
