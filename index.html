@@ -7,8 +7,8 @@
 
   <!-- تثبيت التطبيق على الآيفون والأندرويد (PWA) -->
   <link rel="manifest" href="manifest.json">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
   <meta name="theme-color" content="#f8f8f8">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1668,12 +1668,20 @@
       const sheet = document.createElement('div');
       sheet.style.cssText = 'position:fixed;inset:0;z-index:70;background:rgba(15,23,42,.5);display:none;align-items:flex-end;justify-content:center;padding:1rem;padding-bottom:calc(1rem + env(safe-area-inset-bottom,0px))';
       sheet.innerHTML = '<div style="background:#fff;border-radius:2rem;max-width:24rem;width:100%;padding:1.5rem;text-align:center;font-family:inherit;color:#1b1b1b">' +
+        (isIOS ?
         '<div style="font-weight:900;font-size:1.1rem;margin-bottom:0.75rem">تثبيت ساعة المعلم على الآيفون</div>' +
         '<div style="background:#f0f8fa;border-radius:1.25rem;padding:0.9rem;font-size:0.9rem;line-height:2;text-align:right">' +
         '١. اضغط زر المشاركة <b>⬆️</b> أسفل الشاشة في Safari<br>' +
         '٢. اختر <b>«إضافة إلى الشاشة الرئيسية»</b><br>' +
         '٣. اضغط <b>«إضافة»</b></div>' +
-        '<div style="font-size:0.75rem;color:#64748b;margin-top:0.6rem">يجب فتح الرابط من متصفح Safari</div>' +
+        '<div style="font-size:0.75rem;color:#64748b;margin-top:0.6rem">يجب فتح الرابط من متصفح Safari</div>'
+        :
+        '<div style="font-weight:900;font-size:1.1rem;margin-bottom:0.75rem">تثبيت ساعة المعلم على الأندرويد</div>' +
+        '<div style="background:#f0f8fa;border-radius:1.25rem;padding:0.9rem;font-size:0.9rem;line-height:2;text-align:right">' +
+        '١. اضغط زر القائمة <b>⋮</b> أعلى الشاشة في Chrome<br>' +
+        '٢. اختر <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b><br>' +
+        '٣. اضغط <b>«تثبيت»</b></div>' +
+        '<div style="font-size:0.75rem;color:#64748b;margin-top:0.6rem">في متصفح سامسونج: زر القائمة ☰ ثم «إضافة صفحة إلى» ثم «الشاشة الرئيسية»</div>') +
         '<button type="button" style="margin-top:1rem;width:100%;background:#faed9f;border:none;border-radius:9999px;padding:0.7rem;font-family:inherit;font-weight:800;color:#1b1b1b">حسنًا</button></div>';
       document.body.appendChild(sheet);
       sheet.addEventListener('click', (e) => { if (e.target === sheet || e.target.tagName === 'BUTTON') sheet.style.display = 'none'; });
@@ -1686,8 +1694,9 @@
       });
       window.addEventListener('appinstalled', () => { btn.style.display = 'none'; deferredPrompt = null; });
 
-      // الآيفون: نعرض خطوات الإضافة إلى الشاشة الرئيسية
-      if (isIOS) btn.style.display = 'block';
+      // نُظهر الزر دائمًا في الهاتف؛ وإن لم تتوفر نافذة التثبيت نعرض الخطوات
+      const isMobile = isIOS || /Android/i.test(ua);
+      if (isMobile) btn.style.display = 'block';
 
       btn.addEventListener('click', async () => {
         if (deferredPrompt) {
@@ -1695,7 +1704,7 @@
           try { await deferredPrompt.userChoice; } catch (e) {}
           deferredPrompt = null;
           btn.style.display = 'none';
-        } else if (isIOS) {
+        } else {
           sheet.style.display = 'flex';
         }
       });

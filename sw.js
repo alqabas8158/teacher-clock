@@ -1,14 +1,14 @@
 // ساعة المعلم — يجعل التطبيق يعمل بلا إنترنت بعد أول فتح
 // عند تعديل التطبيق مستقبلًا غيّري رقم الإصدار هنا ليصل التحديث للأجهزة
-const CACHE = 'teacher-clock-v3';
+const CACHE = 'teacher-clock-v5';
 const APP_FILES = [
   './',
   './index.html',
   './manifest.json',
-  './icons/apple-touch-icon.png',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/icon-32.png'
+  './apple-touch-icon.png',
+  './icon-192.png',
+  './icon-512.png',
+  './icon-32.png'
 ];
 const LUCIDE = 'https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js';
 
