@@ -1,6 +1,6 @@
 // ساعة المعلم — تشغيل سريع وبلا إنترنت
 // يحاول جلب أحدث نسخة لمدة ٣ ثوانٍ؛ إن تأخر الإنترنت يفتح فورًا من النسخة المحفوظة ويُحدّثها في الخلفية
-const CACHE = 'teacher-clock-v14';
+const CACHE = 'teacher-clock-v15';
 const WAIT_MS = 3000;
 const APP_FILES = [
   './',
@@ -38,6 +38,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (/\.(mp4|mov|webm)$/i.test(url.pathname)) return; // الفيديو يُترك للمتصفح
 
   const key = req.mode === 'navigate' ? './index.html' : req;
 
