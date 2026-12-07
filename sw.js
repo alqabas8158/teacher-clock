@@ -1,6 +1,6 @@
-// ساعة المعلم — يجعل التطبيق يعمل بلا إنترنت بعد أول فتح
-// عند تعديل التطبيق مستقبلًا غيّري رقم الإصدار هنا ليصل التحديث للأجهزة
-const CACHE = 'teacher-clock-v7';
+// ساعة المعلم — يجعل التطبيق يعمل بلا إنترنت
+// يجلب أحدث نسخة من الإنترنت دائمًا، ويستخدم النسخة المحفوظة فقط عند انقطاع الإنترنت
+const CACHE = 'teacher-clock-v8';
 const APP_FILES = [
   './',
   './index.html',
@@ -15,7 +15,12 @@ const LUCIDE = 'https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
-    await cache.addAll(APP_FILES);
+    await Promise.all(APP_FILES.map(async (f) => {
+      try {
+        const res = await fetch(f, { cache: 'reload' });
+        if (res.ok) await cache.put(f, res);
+      } catch (e) {}
+    }));
     try { await cache.add(new Request(LUCIDE, { mode: 'cors' })); } catch (e) {}
     self.skipWaiting();
   })());
@@ -33,35 +38,17 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  if (url.origin !== self.location.origin && req.url !== LUCIDE) return;
 
-  // صفحة التطبيق: نجرّب الإنترنت أولًا (لتصل التحديثات)، وإن لم يتوفر نفتح النسخة المحفوظة
-  if (req.mode === 'navigate') {
-    event.respondWith((async () => {
-      try {
-        const fresh = await fetch(req);
-        const cache = await caches.open(CACHE);
-        cache.put('./index.html', fresh.clone());
-        return fresh;
-      } catch (e) {
-        return (await caches.match('./index.html')) || (await caches.match('./'));
-      }
-    })());
-    return;
-  }
-
-  // ملفات التطبيق ومكتبة الأيقونات: من المحفوظ أولًا ثم الإنترنت
-  if (url.origin === self.location.origin || req.url === LUCIDE) {
-    event.respondWith((async () => {
-      const cached = await caches.match(req);
-      if (cached) return cached;
-      try {
-        const res = await fetch(req);
-        if (res.ok) (await caches.open(CACHE)).put(req, res.clone());
-        return res;
-      } catch (e) {
-        return cached || Response.error();
-      }
-    })());
-  }
-  // الجرس مُولَّد داخل التطبيق فلا يحتاج إنترنت
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    try {
+      const fresh = await fetch(req, { cache: 'no-cache' });
+      if (fresh.ok) cache.put(req.mode === 'navigate' ? './index.html' : req, fresh.clone());
+      return fresh;
+    } catch (e) {
+      const cached = await cache.match(req.mode === 'navigate' ? './index.html' : req);
+      return cached || (await cache.match('./')) || Response.error();
+    }
+  })());
 });
