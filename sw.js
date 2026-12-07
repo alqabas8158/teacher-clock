@@ -1,6 +1,7 @@
-// ساعة المعلم — يجعل التطبيق يعمل بلا إنترنت
-// يجلب أحدث نسخة من الإنترنت دائمًا، ويستخدم النسخة المحفوظة فقط عند انقطاع الإنترنت
-const CACHE = 'teacher-clock-v8';
+// ساعة المعلم — تشغيل سريع وبلا إنترنت
+// يحاول جلب أحدث نسخة لمدة ٣ ثوانٍ؛ إن تأخر الإنترنت يفتح فورًا من النسخة المحفوظة ويُحدّثها في الخلفية
+const CACHE = 'teacher-clock-v14';
+const WAIT_MS = 3000;
 const APP_FILES = [
   './',
   './index.html',
@@ -10,7 +11,6 @@ const APP_FILES = [
   './icon-512.png',
   './icon-32.png'
 ];
-const LUCIDE = 'https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js';
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -21,7 +21,6 @@ self.addEventListener('install', (event) => {
         if (res.ok) await cache.put(f, res);
       } catch (e) {}
     }));
-    try { await cache.add(new Request(LUCIDE, { mode: 'cors' })); } catch (e) {}
     self.skipWaiting();
   })());
 });
@@ -38,17 +37,28 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin && req.url !== LUCIDE) return;
+  if (url.origin !== self.location.origin) return;
+
+  const key = req.mode === 'navigate' ? './index.html' : req;
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
+    const cached = await cache.match(key) || (req.mode === 'navigate' ? await cache.match('./') : undefined);
+
+    const network = fetch(req, { cache: 'no-cache' }).then((res) => {
+      if (res.ok) cache.put(key, res.clone());
+      return res;
+    });
+    event.waitUntil(network.catch(() => {}));
+
+    if (!cached) {
+      try { return await network; } catch (e) { return Response.error(); }
+    }
+    const timeout = new Promise((resolve) => setTimeout(() => resolve(cached), WAIT_MS));
     try {
-      const fresh = await fetch(req, { cache: 'no-cache' });
-      if (fresh.ok) cache.put(req.mode === 'navigate' ? './index.html' : req, fresh.clone());
-      return fresh;
+      return await Promise.race([network, timeout]);
     } catch (e) {
-      const cached = await cache.match(req.mode === 'navigate' ? './index.html' : req);
-      return cached || (await cache.match('./')) || Response.error();
+      return cached;
     }
   })());
 });
