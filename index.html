@@ -32,6 +32,9 @@
     html[data-app-theme="night"] #my-next{color:#a5f3fc !important}
     html[data-app-theme="night"] .tt-corner .tt-lbl{color:#cbd5e1 !important}
     html[data-app-theme="night"] .tt-corner .tt-time{color:#e2e8f0 !important}
+    /* صفحة واحدة ثابتة: لا تمرير ولا ارتداد */
+    html.page-locked{overflow:hidden;overscroll-behavior:none;height:100%}
+    html.page-locked body{overflow:hidden;overscroll-behavior:none}
     #footer-text{line-height:1.5}
     #footer-text .credit-name{font-weight:800}
     #footer-text .credit-job{font-size:.92em}
@@ -1437,8 +1440,10 @@
       // 4) تصغير الساعة أكثر عند الحاجة
       if (over() > 0) {
         const base = c.getBoundingClientRect().width;
-        c.style.maxWidth = Math.max(140, Math.floor(base - over() - 2)) + 'px';
+        c.style.maxWidth = Math.max(120, Math.floor(base - over() - 2)) + 'px';
       }
+      // تثبيت الصفحة إذا اتسع المحتوى للشاشة
+      document.documentElement.classList.toggle('page-locked', over() <= 1);
       document.body.style.minHeight = '';
     }
     let fitTimer = null;
