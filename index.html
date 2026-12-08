@@ -32,6 +32,9 @@
     html[data-app-theme="night"] #my-next{color:#a5f3fc !important}
     html[data-app-theme="night"] .tt-corner .tt-lbl{color:#cbd5e1 !important}
     html[data-app-theme="night"] .tt-corner .tt-time{color:#e2e8f0 !important}
+    #footer-text{line-height:1.5}
+    #footer-text .credit-name{font-weight:800}
+    #footer-text .credit-job{font-size:.92em}
     .tt-dot{width:.45rem;height:.45rem;border-radius:9999px;display:inline-block;margin-left:.25rem;vertical-align:middle}
     .tt-days{display:grid;grid-template-columns:repeat(5,1fr);gap:.35rem;margin:.9rem 0 .6rem}
     .tt-day{padding:.45rem 0;border-radius:.75rem;font-size:.72rem;font-weight:800;cursor:pointer}
@@ -789,7 +792,7 @@
 
       document.getElementById('header-title').textContent = "ساعة المعلم";
       document.getElementById('page-title').textContent = `ساعة المعلم - ${theme.name}`;
-      document.getElementById('footer-text').innerHTML = theme.footer;
+      document.getElementById('footer-text').innerHTML = 'فكرة وتصميم: <b class="credit-name">نورية فائل بيت نصيب</b><br><span class="credit-job">معلمة تقنية معلومات</span>';
       
       const iconBg = document.getElementById('header-icon-bg');
       iconBg.style.backgroundColor = theme.iconBg || theme.primary;
@@ -1431,8 +1434,6 @@
         const base = c.getBoundingClientRect().width;
         c.style.maxWidth = Math.max(180, Math.floor(base - over() - 2)) + 'px';
       }
-      // 3) إخفاء سطر التذييل
-      if (over() > 0 && foot) foot.style.display = 'none';
       // 4) تصغير الساعة أكثر عند الحاجة
       if (over() > 0) {
         const base = c.getBoundingClientRect().width;
