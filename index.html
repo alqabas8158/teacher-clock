@@ -1619,6 +1619,7 @@
     const PIP_MSGS = {
       ios: { t: 'الساعة العائمة غير متاحة على الآيفون', b: 'نظام الآيفون لا يسمح لتطبيقات الويب بإظهار ساعة عائمة تتحدث فوق البرامج الأخرى. هذا قيد من Apple، وليس خللًا في جهازك.<br><br>البديل على الآيفون: إظهار اسم الحصة والوقت المتبقي في <b>الجزيرة الديناميكية</b> أعلى الشاشة، وهي متوفرة في <b>iPhone 14 Pro والأجهزة الأحدث</b>. وفي الأجهزة الأقدم يظهر الوقت على <b>شاشة القفل</b> فقط. وهذا يحتاج نسخة التطبيق من App Store.<br><br>باقي مزايا ساعة المعلم تعمل على الآيفون كاملة.' },
       browser: { t: 'المتصفح لا يدعم الساعة العائمة', b: 'افتح التطبيق من متصفح <b>Chrome</b> على السامسونج أو الأندرويد، أو من <b>Chrome</b> أو <b>Edge</b> على الكمبيوتر، ثم اضغط «ساعة عائمة».' },
+      disabled: { t: 'خاصية «صورة داخل صورة» مغلقة', b: 'المتصفح يدعم الساعة العائمة، لكن الهاتف يمنعها حاليًا. فعّلها هكذا:<br><br><b>١.</b> الإعدادات ← <b>التطبيقات</b> ← <b>Chrome</b><br><b>٢.</b> اختر <b>صورة داخل صورة</b> (قد تكون داخل «الإعدادات المتقدمة» أو «أذونات خاصة»)<br><b>٣.</b> فعّل <b>السماح بصورة داخل صورة</b><br><br>وإذا كان التطبيق مثبّتًا على الشاشة الرئيسية، فعّلها أيضًا له من نفس المكان باسم «ساعة المعلم». ثم أغلق التطبيق وافتحه من جديد.' },
       failed: { t: 'تعذّر فتح الساعة العائمة', b: 'قد تكون خاصية «صورة داخل صورة» مغلقة في إعدادات الهاتف.<br><br>في السامسونج: الإعدادات ← التطبيقات ← Chrome ← <b>صورة داخل صورة</b> ← تفعيل. ثم حاول مرة أخرى.' }
     };
     function showPipInfo(kind) {
@@ -1638,9 +1639,7 @@
     }
     async function enableLiveNotification() {
       if (isIOSDevice() || !('Notification' in window)) return false;
-      let perm = Notification.permission;
-      if (perm === 'default') { try { perm = await Notification.requestPermission(); } catch (e) {} }
-      if (perm !== 'granted') return false;
+      if (Notification.permission !== 'granted') return false;
       liveNotifOn = true; lastLiveKey = '';
       updateLiveNotification();
       return true;
@@ -1676,7 +1675,7 @@
       if (!reg) return;
       try {
         await reg.showNotification(title, {
-          body, tag: LIVE_TAG, renotify: false, silent: true,
+          body, tag: LIVE_TAG, renotify: false, silent: false, requireInteraction: true,
           icon: 'icon-192.png', badge: 'icon-192.png', lang: 'ar', dir: 'rtl',
           data: { url: './' }
         });
@@ -1684,6 +1683,8 @@
     }
     async function toggleFloatingClock() {
       if (pipActive) {
+        pipUserClosed = true; pipWasOn = false;
+        const r = document.getElementById('pip-restore'); if (r) r.remove();
         try {
           if (document.pictureInPictureElement) await document.exitPictureInPicture();
           else if (pipVideo.webkitPresentationMode === 'picture-in-picture') pipVideo.webkitSetPresentationMode('inline');
@@ -1691,7 +1692,15 @@
         return;
       }
       if (isIOSDevice()) { showPipInfo('ios'); return; }
-      if (!pipSupported() || !pipCanvas.captureStream) { showPipInfo('browser'); return; }
+      const hasPipApi = ('pictureInPictureEnabled' in document) || !!pipVideo.webkitSupportsPresentationMode;
+      if (!hasPipApi || !pipCanvas.captureStream) { showPipInfo('browser'); return; }
+      // الخاصية موجودة لكنها مغلقة (غالبًا من إعدادات الهاتف)
+      if ('pictureInPictureEnabled' in document && !document.pictureInPictureEnabled) { showPipInfo('disabled'); return; }
+      // نطلب إذن الإشعارات مع نفس اللمسة، قبل فتح النافذة العائمة
+      let notifPermP = Promise.resolve('denied');
+      if ('Notification' in window) {
+        notifPermP = Notification.permission === 'default' ? Notification.requestPermission().catch(() => 'denied') : Promise.resolve(Notification.permission);
+      }
       try {
         drawPipFrame();
         if (!pipStream) { pipStream = pipCanvas.captureStream(4); pipVideo.srcObject = pipStream; }
@@ -1703,13 +1712,40 @@
           pipVideo.webkitSetPresentationMode('picture-in-picture');
         }
         setPipButton(true);
-        enableLiveNotification();
+        pipWasOn = true;
+        { const r = document.getElementById('pip-restore'); if (r) r.remove(); }
+        notifPermP.then(() => enableLiveNotification());
       } catch (e) {
         stopPipTicker();
         showPipInfo(isIOSDevice() ? 'ios' : 'failed');
       }
     }
-    pipVideo.addEventListener('leavepictureinpicture', () => { stopPipTicker(); setPipButton(false); disableLiveNotification(); });
+    let pipWasOn = false, pipUserClosed = false;
+    pipVideo.addEventListener('leavepictureinpicture', () => {
+      setPipButton(false);
+      // إذا أُغلقت بسبب قفل الشاشة: نبقي إشعار شاشة القفل يتحدث، ونعرض زر الإرجاع عند العودة
+      if (document.hidden && !pipUserClosed) { showPipRestore(); }
+      else { stopPipTicker(); pipWasOn = false; disableLiveNotification(); }
+      pipUserClosed = false;
+    });
+    function showPipRestore() {
+      let el = document.getElementById('pip-restore');
+      if (!el) {
+        el = document.createElement('button');
+        el.id = 'pip-restore'; el.type = 'button';
+        el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(14px + env(safe-area-inset-top,0px));z-index:60;background:#1b1b1b;color:#fff;border:none;border-radius:9999px;padding:.7rem 1.3rem;font-family:inherit;font-weight:900;font-size:.9rem;box-shadow:0 10px 24px rgba(0,0,0,.25);white-space:nowrap;display:flex;align-items:center';
+        el.onclick = (e) => {
+          if (e.target.dataset.x) { el.remove(); pipWasOn = false; stopPipTicker(); disableLiveNotification(); return; }
+          el.remove(); toggleFloatingClock();
+        };
+        el.innerHTML = '<span style="pointer-events:none">⧉ إرجاع الساعة العائمة</span><span data-x="1" style="margin-right:.8rem;opacity:.7;padding:0 .2rem">✕</span>';
+        document.body.appendChild(el);
+      }
+    }
+    // عند فتح القفل والعودة للتطبيق: زر واحد لإرجاع الساعة
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && pipWasOn && !pipActive) showPipRestore();
+    });
     pipVideo.addEventListener('webkitpresentationmodechanged', () => {
       if (pipVideo.webkitPresentationMode !== 'picture-in-picture') { stopPipTicker(); setPipButton(false); disableLiveNotification(); }
     });
