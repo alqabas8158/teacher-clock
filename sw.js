@@ -1,6 +1,6 @@
 // ساعة المعلم — تشغيل سريع وبلا إنترنت
 // يحاول جلب أحدث نسخة لمدة ٣ ثوانٍ؛ إن تأخر الإنترنت يفتح فورًا من النسخة المحفوظة ويُحدّثها في الخلفية
-const CACHE = 'teacher-clock-v20';
+const CACHE = 'teacher-clock-v23';
 const WAIT_MS = 3000;
 const APP_FILES = [
   './',
@@ -61,5 +61,14 @@ self.addEventListener('fetch', (event) => {
     } catch (e) {
       return cached;
     }
+  })());
+});
+
+// لمس إشعار الحصة يفتح التطبيق
+self.addEventListener('notificationclick', (event) => {
+  event.waitUntil((async () => {
+    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of list) { if ('focus' in c) return c.focus(); }
+    if (self.clients.openWindow) return self.clients.openWindow('./');
   })());
 });

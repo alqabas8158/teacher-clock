@@ -1547,6 +1547,14 @@
         c.beginPath(); c.moveTo(cx, cy); c.arc(cx, cy, fr * 0.95, sA, eA); c.closePath();
         c.fillStyle = remMin !== null && remMin <= 5 ? '#fde2e2' : '#d4e9bd'; c.fill();
       }
+      // خط منقّط خفيف يبيّن دقيقة بداية الحصة (مثل الساعة الرئيسية)
+      if (activeSession) {
+        const stMin = Number(activeSession.start.split(':')[1]);
+        const [sx, sy] = pt(stMin * 6, fr * 0.86);
+        c.save(); c.beginPath(); c.moveTo(cx, cy); c.lineTo(sx, sy);
+        c.setLineDash([S * 0.008, S * 0.012]); c.lineCap = 'round';
+        c.strokeStyle = '#64748b'; c.lineWidth = S * 0.006; c.stroke(); c.restore();
+      }
       for (let k = 0; k < 60; k++) {
         const big = k % 5 === 0; const [xa, ya] = pt(k * 6, fr); const [xb, yb] = pt(k * 6, fr * (big ? 0.9 : 0.95));
         c.beginPath(); c.moveTo(xa, ya); c.lineTo(xb, yb);
@@ -1582,6 +1590,7 @@
       // عند الخروج من التطبيق يتوقف التحديث العادي، فنحدّث الحصة والجرس من هنا
       if (document.hidden) { updateClock.fromTick = true; try { updateClock(); } finally { updateClock.fromTick = false; } }
       drawPipFrame();
+      updateLiveNotification();
     }
     function startPipTicker() {
       stopPipTicker();
@@ -1619,6 +1628,60 @@
       document.getElementById('pipInfoModal').classList.remove('hidden');
     }
     function closePipInfo() { document.getElementById('pipInfoModal').classList.add('hidden'); }
+
+    // ===== إشعار الحصة على شاشة القفل (أندرويد) =====
+    const LIVE_TAG = 'teacher-clock-live';
+    let liveNotifOn = false, lastLiveKey = '';
+    async function getSWReg() {
+      if (!('serviceWorker' in navigator)) return null;
+      try { return await navigator.serviceWorker.getRegistration() || null; } catch (e) { return null; }
+    }
+    async function enableLiveNotification() {
+      if (isIOSDevice() || !('Notification' in window)) return false;
+      let perm = Notification.permission;
+      if (perm === 'default') { try { perm = await Notification.requestPermission(); } catch (e) {} }
+      if (perm !== 'granted') return false;
+      liveNotifOn = true; lastLiveKey = '';
+      updateLiveNotification();
+      return true;
+    }
+    async function disableLiveNotification() {
+      liveNotifOn = false; lastLiveKey = '';
+      const reg = await getSWReg();
+      if (reg) { try { (await reg.getNotifications({ tag: LIVE_TAG })).forEach(n => n.close()); } catch (e) {} }
+    }
+    async function updateLiveNotification() {
+      if (!liveNotifOn) return;
+      const now = new Date();
+      const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+      const nowMin = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+      let title, body;
+      if (activeSession) {
+        // بدون الدقائق المتبقية حتى لا تتأخر على شاشة القفل؛ وقت النهاية ثابت وصحيح دائمًا
+        title = `${activeSession.name} • تنتهي الساعة ${activeSession.end}`;
+        body = `من ${activeSession.start} إلى ${activeSession.end}`;
+        if (typeof ttGet === 'function' && now.getDay() <= 4) {
+          const mine = ttGet(now.getDay(), activeSession.name);
+          if (mine) body = `حصتي: ${mine} • من ${activeSession.start} إلى ${activeSession.end}`;
+        }
+      } else {
+        const next = sessions.filter(x => toMin(x.start) > nowMin).sort((a, b) => toMin(a.start) - toMin(b.start))[0];
+        title = 'خارج وقت الحصص';
+        body = next ? `الحصة القادمة: ${next.name} • تبدأ ${next.start}` : 'لا حصص أخرى اليوم';
+      }
+      const key = title + '|' + body;
+      if (key === lastLiveKey) return;
+      lastLiveKey = key;
+      const reg = await getSWReg();
+      if (!reg) return;
+      try {
+        await reg.showNotification(title, {
+          body, tag: LIVE_TAG, renotify: false, silent: true,
+          icon: 'icon-192.png', badge: 'icon-192.png', lang: 'ar', dir: 'rtl',
+          data: { url: './' }
+        });
+      } catch (e) {}
+    }
     async function toggleFloatingClock() {
       if (pipActive) {
         try {
@@ -1640,14 +1703,15 @@
           pipVideo.webkitSetPresentationMode('picture-in-picture');
         }
         setPipButton(true);
+        enableLiveNotification();
       } catch (e) {
         stopPipTicker();
         showPipInfo(isIOSDevice() ? 'ios' : 'failed');
       }
     }
-    pipVideo.addEventListener('leavepictureinpicture', () => { stopPipTicker(); setPipButton(false); });
+    pipVideo.addEventListener('leavepictureinpicture', () => { stopPipTicker(); setPipButton(false); disableLiveNotification(); });
     pipVideo.addEventListener('webkitpresentationmodechanged', () => {
-      if (pipVideo.webkitPresentationMode !== 'picture-in-picture') { stopPipTicker(); setPipButton(false); }
+      if (pipVideo.webkitPresentationMode !== 'picture-in-picture') { stopPipTicker(); setPipButton(false); disableLiveNotification(); }
     });
 
     function updateClock() {
